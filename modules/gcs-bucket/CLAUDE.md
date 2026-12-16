@@ -23,13 +23,14 @@ All three of fmt, validate and test must pass before a change is done.
 - `outputs.tf`: `name`, `id`, `url`, `self_link`, `location`, `bucket`.
 - `examples/basic/`: minimal caller. It uses `source = "../.."`.
 - `tests/gcs_bucket.tftest.hcl`: unit tests with `mock_provider "google" {}`.
+- `tests/computed_member.tftest.hcl` + `tests/fixtures/computed_member/`: regression test that an IAM member unknown until apply still plans. Kept in its own file because a failing run skips every later run in the same file.
 
 ## Conventions
 
 - **Secure by default.** Defaults stay private: `public_access_prevention = "enforced"`, uniform bucket-level access on, versioning on, `force_destroy = false`. Do not loosen a default; add an opt-in input instead.
 - **Fail at plan, not apply.** Check a single input with a `validation` block in `variables.tf`. Check a combination of inputs that GCS rejects with a `precondition` in the bucket's `lifecycle` block in `main.tf`.
 - **Optional features** are `null` (objects/strings) or `[]` (lists) by default and switch a `dynamic` block on. Use `optional()` with defaults inside object types.
-- **IAM is additive only** (`google_storage_bucket_iam_member`). Do not switch to `_iam_binding` or `_iam_policy`: those remove grants made outside the module. `for_each` keys are `"${role} ${member}"` so they are known at plan time.
+- **IAM is additive only** (`google_storage_bucket_iam_member`). Do not switch to `_iam_binding` or `_iam_policy`: those remove grants made outside the module. `iam_members` is a map keyed by caller-chosen names, used directly as `for_each`. Never derive keys from `member` or other values that can be unknown at plan time: `for_each` keys must be known at plan.
 - Every new input needs a `description`, and every new output needs one too.
 - `labels` always gets `managed-by = terraform` merged in.
 

@@ -1,8 +1,8 @@
+# main.tf: the resources this module creates.
+# One bucket, plus one IAM grant per entry in var.iam_members.
+
 locals {
   labels = merge(var.labels, { "managed-by" = "terraform" })
-
-  # Static keys so for_each works even when member emails are computed later.
-  iam_members = { for m in var.iam_members : "${m.role} ${m.member}" => m }
 }
 
 resource "google_storage_bucket" "this" {
@@ -132,16 +132,14 @@ resource "google_storage_bucket" "this" {
       condition     = !var.hierarchical_namespace || var.uniform_bucket_level_access
       error_message = "hierarchical_namespace requires uniform_bucket_level_access = true."
     }
-
-    precondition {
-      condition     = length(var.iam_members) == length(local.iam_members)
-      error_message = "iam_members contains duplicate role/member pairs."
-    }
   }
 }
 
 resource "google_storage_bucket_iam_member" "this" {
-  for_each = local.iam_members
+  # Keyed by the caller's names, not by role/member: for_each keys must be
+  # known at plan time, and a member email may not be (e.g. a service account
+  # created in the same apply).
+  for_each = var.iam_members
 
   bucket = google_storage_bucket.this.name
   role   = each.value.role

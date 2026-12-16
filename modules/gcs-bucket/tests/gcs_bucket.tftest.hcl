@@ -68,10 +68,10 @@ run "full_configuration" {
         condition = { age = 365, with_state = "ANY" }
       },
     ]
-    iam_members = [
-      { role = "roles/storage.objectViewer", member = "group:readers@example.com" },
-      { role = "roles/storage.objectAdmin", member = "serviceAccount:app@test-project.iam.gserviceaccount.com" },
-    ]
+    iam_members = {
+      readers   = { role = "roles/storage.objectViewer", member = "group:readers@example.com" }
+      app_admin = { role = "roles/storage.objectAdmin", member = "serviceAccount:app@test-project.iam.gserviceaccount.com" }
+    }
   }
 
   assert {
@@ -97,6 +97,11 @@ run "full_configuration" {
   assert {
     condition     = length(google_storage_bucket_iam_member.this) == 2
     error_message = "Two IAM grants should be created."
+  }
+
+  assert {
+    condition     = google_storage_bucket_iam_member.this["readers"].member == "group:readers@example.com"
+    error_message = "IAM grants should be keyed by the caller's names."
   }
 }
 
@@ -155,7 +160,20 @@ run "rejects_bad_soft_delete" {
 run "rejects_bad_iam_member" {
   command = plan
   variables {
-    iam_members = [{ role = "roles/storage.objectViewer", member = "someone@example.com" }]
+    iam_members = {
+      bad = { role = "roles/storage.objectViewer", member = "someone@example.com" }
+    }
+  }
+  expect_failures = [var.iam_members]
+}
+
+run "rejects_duplicate_iam_grant" {
+  command = plan
+  variables {
+    iam_members = {
+      readers       = { role = "roles/storage.objectViewer", member = "group:readers@example.com" }
+      readers_again = { role = "roles/storage.objectViewer", member = "group:readers@example.com" }
+    }
   }
   expect_failures = [var.iam_members]
 }
