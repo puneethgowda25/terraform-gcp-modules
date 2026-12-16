@@ -34,13 +34,28 @@ module "bucket" {
     team = "platform"
   }
 
-  iam_members = [
-    { role = "roles/storage.objectViewer", member = "group:readers@example.com" },
-  ]
+  iam_members = {
+    readers = { role = "roles/storage.objectViewer", member = "group:readers@example.com" }
+  }
 }
 ```
 
-Pin `ref` to a release tag. A runnable example is in [examples/basic](examples/basic).
+Pin `ref` to a release tag.
+
+### IAM grants
+
+`iam_members` is a map. The keys are names you choose; they identify each grant in Terraform state. Because the keys are fixed in your code, a member can be a value that is only known after apply, such as a service account created in the same run:
+
+```hcl
+iam_members = {
+  app_reader = {
+    role   = "roles/storage.objectViewer"
+    member = "serviceAccount:${google_service_account.app.email}"
+  }
+}
+```
+
+Renaming a key removes the grant and creates it again under the new name. A runnable example is in [examples/basic](examples/basic).
 
 ### Lifecycle rules
 
@@ -110,7 +125,7 @@ The project's Cloud Storage service agent needs `roles/cloudkms.cryptoKeyEncrypt
 | `cors` | `list(object)` | `[]` | `{ origin, method, response_header = [], max_age_seconds = 3600 }`. |
 | `website` | `object` | `null` | `{ main_page_suffix, not_found_page }`. Public serving also needs `public_access_prevention = "inherited"` and an `allUsers` grant. |
 | `logging` | `object` | `null` | `{ log_bucket, log_object_prefix }`. |
-| `iam_members` | `list(object)` | `[]` | `{ role, member }` pairs, granted with `google_storage_bucket_iam_member`. Additive: grants made outside this module are kept. Duplicate pairs are rejected. |
+| `iam_members` | `map(object)` | `{}` | Grants keyed by a name you choose, each `{ role, member }`, created with `google_storage_bucket_iam_member`. Additive: grants made outside this module are kept. The same role and member under two keys is rejected. |
 
 ## Outputs
 
@@ -130,7 +145,7 @@ Besides per-input validation, the plan fails if:
 - `versioning` is on and `retention_policy` is set.
 - `autoclass` is set and `storage_class` is not `STANDARD`.
 - `hierarchical_namespace` is on and `uniform_bucket_level_access` is off.
-- `iam_members` contains the same role and member twice.
+- `iam_members` grants the same role to the same member under more than one key.
 
 ## Testing
 

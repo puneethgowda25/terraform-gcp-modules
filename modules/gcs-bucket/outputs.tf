@@ -1,3 +1,5 @@
+# outputs.tf: values returned to the caller, e.g. module.bucket.url.
+
 output "name" {
   description = "Bucket name."
   value       = google_storage_bucket.this.name

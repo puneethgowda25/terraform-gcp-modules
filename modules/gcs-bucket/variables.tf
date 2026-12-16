@@ -1,3 +1,7 @@
+# variables.tf: the module's inputs.
+# Only project_id, name and location are required. Every other input has a
+# secure default, and validation blocks reject bad values at plan time.
+
 ###############################################################################
 # Required
 ###############################################################################
@@ -255,18 +259,27 @@ variable "logging" {
 ###############################################################################
 
 variable "iam_members" {
-  description = "Additive IAM grants on the bucket. Each entry grants one role to one member (e.g. \"serviceAccount:app@p.iam.gserviceaccount.com\"). Existing grants made outside this module are left alone."
-  type = list(object({
+  description = "Additive IAM grants on the bucket, keyed by a name you choose (e.g. app_reader). Each entry grants one role to one member (e.g. \"serviceAccount:app@p.iam.gserviceaccount.com\"). Keys must be known at plan time; members may be computed (e.g. a service account created in the same apply). Existing grants made outside this module are left alone."
+  type = map(object({
     role   = string
     member = string
   }))
-  default = []
+  default = {}
 
   validation {
     condition = alltrue([
-      for m in var.iam_members :
+      for m in values(var.iam_members) :
       can(regex("^(user|serviceAccount|group|domain|principal|principalSet|projectOwner|projectEditor|projectViewer):.+$|^(allUsers|allAuthenticatedUsers)$", m.member))
     ])
     error_message = "Each iam_members[*].member must be a valid IAM principal such as user:x@y.com, serviceAccount:..., group:..., domain:..., or allUsers."
+  }
+
+  # Two keys granting the same role to the same member would create two
+  # resources managing one grant: removing either one revokes the access.
+  validation {
+    condition = (
+      length(distinct([for m in values(var.iam_members) : "${m.role} ${m.member}"])) == length(var.iam_members)
+    )
+    error_message = "iam_members contains the same role and member under more than one key."
   }
 }
