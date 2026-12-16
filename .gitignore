@@ -15,3 +15,23 @@ override.tf.json
 
 # Lock files: modules are tested against a range of provider versions
 .terraform.lock.hcl
+
+# Personal test configurations (real projects, local state)
+sandbox/
+
+# Secrets and credentials: never commit these
+*.tfplan
+tfplan
+*-key.json
+*_key.json
+key.json
+credentials.json
+service-account*.json
+application_default_credentials.json
+.env
+.env.*
+*.pem
+*.p12
+*.key
+id_rsa*
+id_ed25519*
